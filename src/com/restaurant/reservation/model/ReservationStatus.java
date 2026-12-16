@@ -1,15 +1,11 @@
 package com.restaurant.reservation.model;
 
 /**
- * Represents the lifecycle state of a {@link Reservation}.
- *
- * <p><b>OOP Pillar — Encapsulation:</b> Constrains reservation transitions to valid
- * lifecycle states enforced by {@link Reservation} business methods.</p>
+ * Bir rezervasyonun yaşam döngüsündeki geçerli durumları tanımlar.
+ * OOP: Encapsulation (rezervasyonun yalnızca geçerli durumlarda olmasını sağlar).
  */
 public enum ReservationStatus {
-    PENDING,
-    CONFIRMED,
-    SEATED,
+    ACTIVE,
     COMPLETED,
     CANCELLED
 }

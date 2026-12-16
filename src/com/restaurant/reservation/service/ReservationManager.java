@@ -1,415 +1,197 @@
 package com.restaurant.reservation.service;
 
+import com.restaurant.reservation.exception.InvalidCapacityException;
 import com.restaurant.reservation.exception.ReservationException;
+import com.restaurant.reservation.exception.TableNotAvailableException;
+import com.restaurant.reservation.model.BaseEntity;
 import com.restaurant.reservation.model.Customer;
-import com.restaurant.reservation.model.RegularCustomer;
+import com.restaurant.reservation.model.Reservable;
 import com.restaurant.reservation.model.Reservation;
-import com.restaurant.reservation.model.ReservationStatus;
 import com.restaurant.reservation.model.Restaurant;
 import com.restaurant.reservation.model.Table;
-import com.restaurant.reservation.model.TableStatus;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
- * Primary public service facade for managing a {@link Restaurant}, its {@link Customer} registry,
- * {@link Table} availability, and {@link Reservation} lifecycle.
- *
- * <p><b>OOP Pillars — Encapsulation &amp; Polymorphism:</b> Encapsulates internal registries and
- * enforces all business rules (operating hours, capacity, VIP access, and time-slot conflicts).
- * Operates polymorphically on {@link Table}, {@link Customer}, and {@link ReservationNotifier}
- * abstractions, exposing clean {@code public} APIs ready for integration with other modules.</p>
+ * Restorandaki masa ve rezervasyon işlemlerini yöneten ana servis sınıfıdır.
+ * OOP: Encapsulation (rezervasyon listesini korur), Polymorphism (BaseEntity ve Reservable
+ * üzerinden çalışır) ve Method Overloading (findAvailableTables ve createReservation metotları).
  */
 public class ReservationManager {
 
     private final Restaurant restaurant;
-    private final Map<String, Customer> customers;
-    private final Map<String, Reservation> reservations;
-    private final List<ReservationNotifier> notifiers;
-    private int nextReservationSequence;
+    private final List<Reservation> reservations;
+    private int nextReservationNumber;
+    private int nextCustomerNumber;
 
-    /**
-     * Constructs a new {@code ReservationManager} for the specified restaurant.
-     *
-     * @param restaurant non-null restaurant instance to manage
-     */
     public ReservationManager(Restaurant restaurant) {
         if (restaurant == null) {
             throw new IllegalArgumentException("Restaurant cannot be null.");
         }
         this.restaurant = restaurant;
-        this.customers = new LinkedHashMap<>();
-        this.reservations = new LinkedHashMap<>();
-        this.notifiers = new ArrayList<>();
-        this.nextReservationSequence = 1001;
+        this.reservations = new ArrayList<>();
+        this.nextReservationNumber = 1001;
+        this.nextCustomerNumber = 1;
     }
 
     public Restaurant getRestaurant() {
         return restaurant;
     }
 
-    /**
-     * Registers a notification channel to receive reservation lifecycle updates.
-     *
-     * <p><b>OOP Pillar — Polymorphism:</b> Accepts any {@link ReservationNotifier} implementation.</p>
-     *
-     * @param notifier non-null notifier implementation
-     */
-    public void addNotifier(ReservationNotifier notifier) {
-        if (notifier == null) {
-            throw new IllegalArgumentException("Notifier cannot be null.");
-        }
-        notifiers.add(notifier);
-    }
-
-    /**
-     * Adds a table to the managed restaurant.
-     *
-     * <p><b>OOP Pillar — Polymorphism:</b> Accepts any concrete {@link Table} subclass.</p>
-     *
-     * @param table non-null table to add
-     */
     public void addTable(Table table) {
         restaurant.addTable(table);
     }
 
-    /**
-     * Registers a customer in the reservation system.
-     *
-     * <p><b>OOP Pillar — Polymorphism:</b> Accepts any concrete {@link Customer} subclass.</p>
-     *
-     * @param customer non-null customer to register
-     */
-    public void registerCustomer(Customer customer) {
-        if (customer == null) {
-            throw new IllegalArgumentException("Customer cannot be null.");
-        }
-        if (customers.containsKey(customer.getCustomerId())) {
-            throw new ReservationException("Customer ID already registered: " + customer.getCustomerId());
-        }
-        customers.put(customer.getCustomerId(), customer);
+    public List<Reservation> getReservations() {
+        return new ArrayList<>(reservations);
     }
 
     /**
-     * Finds a registered customer by ID.
-     *
-     * @param customerId customer identifier
-     * @return {@link Optional} containing the customer, or empty if not found
+     * Şu an müsait olan tüm masaları listeler.
+     * OOP: Method Overloading (kapasite parametreli findAvailableTables metoduyla aşırı yüklenmiştir).
      */
-    public Optional<Customer> findCustomerById(String customerId) {
-        return Optional.ofNullable(customers.get(customerId));
-    }
-
-    /**
-     * Returns an unmodifiable list of all registered customers.
-     *
-     * <p><b>OOP Pillar — Encapsulation:</b> Protects internal customer map from external mutation.</p>
-     *
-     * @return unmodifiable list of customers
-     */
-    public List<Customer> getAllCustomers() {
-        return Collections.unmodifiableList(new ArrayList<>(customers.values()));
-    }
-
-    /**
-     * Finds a reservation by its unique ID.
-     *
-     * @param reservationId reservation identifier
-     * @return {@link Optional} containing the reservation, or empty if not found
-     */
-    public Optional<Reservation> findReservationById(String reservationId) {
-        return Optional.ofNullable(reservations.get(reservationId));
-    }
-
-    /**
-     * Finds all operational tables that can accommodate {@code guestCount} guests
-     * without conflicting with any active reservation in the requested time window.
-     *
-     * @param dateTime        proposed reservation start date-time
-     * @param durationMinutes proposed duration in minutes
-     * @param guestCount      number of guests
-     * @return unmodifiable list of available tables matching the criteria
-     */
-    public List<Table> findAvailableTables(LocalDateTime dateTime, int durationMinutes, int guestCount) {
-        if (dateTime == null || durationMinutes <= 0 || guestCount <= 0) {
-            throw new IllegalArgumentException("Date/time, duration, and guest count must be valid and positive.");
-        }
-        if (!restaurant.isWithinOperatingHours(dateTime, durationMinutes)) {
-            return Collections.emptyList();
-        }
-
+    public List<Table> findAvailableTables() {
         List<Table> available = new ArrayList<>();
         for (Table table : restaurant.getTables()) {
-            if (table.isOperational()
-                    && table.getCapacity() >= guestCount
-                    && !hasConflictingReservation(table.getTableNumber(), dateTime, durationMinutes)) {
+            if (table.isAvailable()) {
                 available.add(table);
             }
         }
-        return Collections.unmodifiableList(available);
+        return available;
     }
 
     /**
-     * Creates a new {@link Reservation} after validating customer registration, table existence,
-     * operating hours, capacity, VIP access privileges, and time-slot availability.
-     *
-     * @param customerId      ID of a registered customer
-     * @param tableNumber     target table number
-     * @param dateTime        reservation start date-time
-     * @param durationMinutes reservation duration in minutes
-     * @param guestCount      number of guests
-     * @param specialRequests optional special requests
-     * @return newly created {@link Reservation} in {@link ReservationStatus#PENDING} state
+     * En az belirtilen kişi sayısını alabilecek müsait masaları listeler.
+     * OOP: Method Overloading (parametresiz findAvailableTables metoduyla aşırı yüklenmiştir).
      */
-    public Reservation createReservation(String customerId, int tableNumber,
-                                         LocalDateTime dateTime, int durationMinutes,
-                                         int guestCount, String specialRequests) {
-        Customer customer = customers.get(customerId);
+    public List<Table> findAvailableTables(int minCapacity) {
+        if (minCapacity <= 0) {
+            throw new InvalidCapacityException("Minimum capacity must be greater than zero.");
+        }
+        List<Table> available = new ArrayList<>();
+        for (Table table : restaurant.getTables()) {
+            if (table.isAvailable() && table.getCapacity() >= minCapacity) {
+                available.add(table);
+            }
+        }
+        return available;
+    }
+
+    /**
+     * Hazır bir Customer nesnesi kullanarak yeni rezervasyon oluşturur.
+     * OOP: Method Overloading (doğrudan isim ve telefon alan createReservation metoduyla aşırı yüklenmiştir).
+     */
+    public Reservation createReservation(Customer customer, int tableNumber,
+                                         LocalDateTime dateTime, int guestCount) {
         if (customer == null) {
-            throw new ReservationException("Customer not found: " + customerId);
+            throw new IllegalArgumentException("Customer cannot be null.");
         }
 
-        Table table = restaurant.findTableByNumber(tableNumber)
-                .orElseThrow(() -> new ReservationException("Table #" + tableNumber + " not found."));
-
-        if (!table.isOperational()) {
-            throw new ReservationException("Table #" + tableNumber + " is currently out of service.");
+        Table table = restaurant.findTable(tableNumber);
+        if (table == null) {
+            throw new TableNotAvailableException("Table #" + tableNumber + " does not exist.");
         }
-
-        if (!restaurant.isWithinOperatingHours(dateTime, durationMinutes)) {
-            throw new ReservationException(
-                    "Requested time is outside " + restaurant.getName() + " operating hours ("
-                            + restaurant.getOpeningTime() + " - " + restaurant.getClosingTime() + ")."
-            );
+        if (!table.isAvailable()) {
+            throw new TableNotAvailableException("Table #" + tableNumber + " is not available.");
         }
-
         if (guestCount <= 0 || guestCount > table.getCapacity()) {
-            throw new ReservationException(
-                    "Guest count (" + guestCount + ") exceeds capacity of Table #" + tableNumber
-                            + " (" + table.getCapacity() + ")."
+            throw new InvalidCapacityException(
+                    "Guest count (" + guestCount + ") exceeds Table #" + tableNumber
+                            + " capacity (" + table.getCapacity() + ")."
             );
         }
 
-        // Polymorphic access control: Table#requiresVipAccess() vs Customer#hasVipAccess().
-        if (table.requiresVipAccess() && !customer.hasVipAccess()) {
-            throw new ReservationException(
-                    "Access denied: Table #" + tableNumber + " (" + table.getTableType()
-                            + ") requires VIP membership."
-            );
-        }
+        String reservationId = "RES-" + (nextReservationNumber++);
+        Reservation reservation = new Reservation(reservationId, customer, table, dateTime, guestCount);
 
-        if (hasConflictingReservation(tableNumber, dateTime, durationMinutes)) {
-            throw new ReservationException(
-                    "Table #" + tableNumber + " is already booked during the requested time slot."
-            );
-        }
+        // Polimorfizm: Masayı Reservable arayüz referansı üzerinden rezerve ediyoruz
+        Reservable reservableTable = table;
+        reservableTable.reserve();
 
-        String reservationId = "RES-" + (nextReservationSequence++);
-        Reservation reservation = new Reservation(
-                reservationId, customer, table, dateTime, durationMinutes, guestCount, specialRequests
-        );
-        reservations.put(reservationId, reservation);
-
-        notifyCustomer(customer, String.format(
-                "Reservation %s created for Table #%d (%s) at %s. Fee: $%.2f (Status: PENDING).",
-                reservationId, tableNumber, table.getTableType(), dateTime, reservation.getReservationFee()
-        ));
-
+        reservations.add(reservation);
         return reservation;
     }
 
     /**
-     * Confirms a pending reservation, updates the table status if currently available,
-     * and notifies the customer.
-     *
-     * @param reservationId ID of the reservation to confirm
+     * Müşteri adı ve telefon numarasıyla doğrudan yeni rezervasyon oluşturur.
+     * OOP: Method Overloading (Customer nesnesi alan createReservation metoduyla aşırı yüklenmiştir).
      */
-    public void confirmReservation(String reservationId) {
-        Reservation reservation = getRequiredReservation(reservationId);
-        reservation.confirm();
-
-        Table table = reservation.getTable();
-        if (table.getStatus() == TableStatus.AVAILABLE) {
-            table.markReserved();
-        }
-
-        notifyCustomer(reservation.getCustomer(),
-                "Reservation " + reservationId + " for Table #" + table.getTableNumber() + " is CONFIRMED.");
+    public Reservation createReservation(String customerName, String phoneNumber,
+                                         int tableNumber, LocalDateTime dateTime, int guestCount) {
+        String customerId = "CUST-" + (nextCustomerNumber++);
+        Customer customer = new Customer(customerId, customerName, phoneNumber);
+        return createReservation(customer, tableNumber, dateTime, guestCount);
     }
 
     /**
-     * Checks in guests for a confirmed reservation, marking the reservation as {@code SEATED}
-     * and the table as {@code OCCUPIED}.
-     *
-     * @param reservationId ID of the reservation to check in
-     */
-    public void checkInReservation(String reservationId) {
-        Reservation reservation = getRequiredReservation(reservationId);
-        reservation.seat();
-        reservation.getTable().markOccupied();
-    }
-
-    /**
-     * Completes a seated reservation, releases the table, and increments loyalty visits
-     * if the customer is a {@link RegularCustomer}.
-     *
-     * @param reservationId ID of the reservation to complete
+     * Aktif rezervasyonu tamamlar ve masayı tekrar müsait hale getirir.
      */
     public void completeReservation(String reservationId) {
         Reservation reservation = getRequiredReservation(reservationId);
         reservation.complete();
-
-        Table table = reservation.getTable();
-        if (hasOtherConfirmedReservation(table.getTableNumber(), reservationId)) {
-            table.markReserved();
-        } else {
-            table.markAvailable();
-        }
-
-        if (reservation.getCustomer() instanceof RegularCustomer) {
-            ((RegularCustomer) reservation.getCustomer()).incrementVisitCount();
-        }
-
-        notifyCustomer(reservation.getCustomer(),
-                "Thank you for dining at " + restaurant.getName() + "! Reservation " + reservationId + " is COMPLETED.");
+        reservation.getTable().release();
     }
 
     /**
-     * Cancels a pending or confirmed reservation, updates table availability if no other
-     * confirmed booking holds it, and notifies the customer.
-     *
-     * @param reservationId ID of the reservation to cancel
+     * Aktif rezervasyonu iptal eder ve masayı tekrar müsait hale getirir.
      */
     public void cancelReservation(String reservationId) {
         Reservation reservation = getRequiredReservation(reservationId);
         reservation.cancel();
-
-        Table table = reservation.getTable();
-        if (table.getStatus() == TableStatus.RESERVED
-                && !hasOtherConfirmedReservation(table.getTableNumber(), reservationId)) {
-            table.markAvailable();
-        }
-
-        notifyCustomer(reservation.getCustomer(),
-                "Reservation " + reservationId + " for Table #" + table.getTableNumber() + " has been CANCELLED.");
+        reservation.getTable().release();
     }
 
     /**
-     * Returns all reservations belonging to a specific customer.
-     *
-     * @param customerId customer identifier
-     * @return unmodifiable list of matching reservations
+     * Verilen müşteri adına ait tüm rezervasyonları döndürür (büyük/küçük harf duyarsız).
      */
-    public List<Reservation> getReservationsByCustomer(String customerId) {
+    public List<Reservation> getReservationsByCustomerName(String customerName) {
         List<Reservation> result = new ArrayList<>();
-        for (Reservation reservation : reservations.values()) {
-            if (reservation.getCustomer().getCustomerId().equals(customerId)) {
+        if (customerName == null) {
+            return result;
+        }
+        for (Reservation reservation : reservations) {
+            if (reservation.getCustomer().getFullName().equalsIgnoreCase(customerName.trim())) {
                 result.add(reservation);
             }
         }
-        return Collections.unmodifiableList(result);
+        return result;
     }
 
     /**
-     * Returns all reservations scheduled for a specific calendar date.
-     *
-     * @param date target date
-     * @return unmodifiable list of matching reservations
+     * Herhangi bir BaseEntity nesnesinin özetini ekrana yazdırır.
+     * OOP: Polymorphism (Restaurant, Table, Customer ve Reservation nesneleri tek metotla yazdırılır).
      */
-    public List<Reservation> getReservationsByDate(LocalDate date) {
-        if (date == null) {
-            throw new IllegalArgumentException("Date cannot be null.");
+    public void printEntitySummary(BaseEntity entity) {
+        if (entity != null) {
+            System.out.println("  " + entity.getSummary());
         }
-        List<Reservation> result = new ArrayList<>();
-        for (Reservation reservation : reservations.values()) {
-            if (reservation.getReservationTime().toLocalDate().equals(date)) {
-                result.add(reservation);
-            }
-        }
-        return Collections.unmodifiableList(result);
     }
 
     /**
-     * Returns all currently active reservations (PENDING, CONFIRMED, or SEATED).
-     *
-     * @return unmodifiable list of active reservations
+     * Restoranın, masaların ve tüm rezervasyonların genel özetini konsola yazdırır.
      */
-    public List<Reservation> getActiveReservations() {
-        List<Reservation> result = new ArrayList<>();
-        for (Reservation reservation : reservations.values()) {
-            if (reservation.isActive()) {
-                result.add(reservation);
-            }
-        }
-        return Collections.unmodifiableList(result);
-    }
-
-    /**
-     * Prints a formatted summary of the restaurant, its tables, registered customers, and reservations.
-     */
-    public void printRestaurantSummary() {
-        System.out.println("============================================================");
-        System.out.println("RESTAURANT SUMMARY: " + restaurant);
-        System.out.println("------------------------------------------------------------");
-        System.out.println("Tables (" + restaurant.getTables().size() + "):");
+    public void printSummary() {
+        System.out.println("==========================================");
+        printEntitySummary(restaurant);
+        System.out.println("Tables:");
         for (Table table : restaurant.getTables()) {
-            System.out.println("  - " + table);
+            printEntitySummary(table);
         }
-        System.out.println("Customers (" + customers.size() + "):");
-        for (Customer customer : customers.values()) {
-            System.out.println("  - " + customer.getSummary());
+        System.out.println("Reservations:");
+        for (Reservation reservation : reservations) {
+            printEntitySummary(reservation);
         }
-        System.out.println("Reservations (" + reservations.size() + " total, "
-                + getActiveReservations().size() + " active):");
-        for (Reservation reservation : reservations.values()) {
-            System.out.println("  - " + reservation);
-        }
-        System.out.println("============================================================");
+        System.out.println("==========================================");
     }
 
     private Reservation getRequiredReservation(String reservationId) {
-        Reservation reservation = reservations.get(reservationId);
-        if (reservation == null) {
-            throw new ReservationException("Reservation not found: " + reservationId);
-        }
-        return reservation;
-    }
-
-    private boolean hasConflictingReservation(int tableNumber, LocalDateTime start, int durationMinutes) {
-        for (Reservation existing : reservations.values()) {
-            if (existing.isActive()
-                    && existing.getTable().getTableNumber() == tableNumber
-                    && existing.overlapsWith(start, durationMinutes)) {
-                return true;
+        for (Reservation reservation : reservations) {
+            if (reservation.getId().equals(reservationId)) {
+                return reservation;
             }
         }
-        return false;
-    }
-
-    private boolean hasOtherConfirmedReservation(int tableNumber, String excludedReservationId) {
-        for (Reservation existing : reservations.values()) {
-            if (!existing.getReservationId().equals(excludedReservationId)
-                    && existing.getStatus() == ReservationStatus.CONFIRMED
-                    && existing.getTable().getTableNumber() == tableNumber) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Dispatches notifications polymorphically to all registered {@link ReservationNotifier} channels.
-     */
-    private void notifyCustomer(Customer customer, String message) {
-        for (ReservationNotifier notifier : notifiers) {
-            notifier.sendNotification(customer, message);
-        }
+        throw new ReservationException("Reservation not found: " + reservationId);
     }
 }

@@ -1,14 +1,11 @@
 package com.restaurant.reservation.model;
 
 /**
- * Represents the operational status of a restaurant table.
- *
- * <p><b>OOP Pillar — Encapsulation:</b> Restricts table states to a well-defined,
- * type-safe set of values managed exclusively through controlled {@link Table} transitions.</p>
+ * Bir restoran masasının alabileceği geçerli durumları tanımlar.
+ * OOP: Encapsulation (masanın yalnızca geçerli durumlarda olmasını sağlar).
  */
 public enum TableStatus {
     AVAILABLE,
     RESERVED,
-    OCCUPIED,
-    OUT_OF_SERVICE
+    OCCUPIED
 }
