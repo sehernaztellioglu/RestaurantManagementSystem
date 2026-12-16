@@ -1,23 +1,6 @@
 package menu;
 
-
 public class Dessert extends MenuItem {
-
-    public enum ServingTemperature {
-        WARM("Warm service"),
-        COLD("Cold service");
-
-        private final String label;
-
-        ServingTemperature(String label) {
-            this.label = label;
-        }
-
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
 
     private ServingTemperature servingTemperature;
 

@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 
-public abstract class MenuItem {
+public abstract class MenuItem implements Orderable {
 
     private String name;
     private String description;

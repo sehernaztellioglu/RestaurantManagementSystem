@@ -1,41 +1,6 @@
 package menu;
 
-
 public class Drink extends MenuItem {
-
-    public enum Packaging {
-        GLASS("Glass"),
-        CAN("Can"),
-        BOTTLE("Bottle");
-
-        private final String label;
-
-        Packaging(String label) {
-            this.label = label;
-        }
-
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
-
-
-    public enum Temperature {
-        WARM("Warm"),
-        COLD("Cold");
-
-        private final String label;
-
-        Temperature(String label) {
-            this.label = label;
-        }
-
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
 
     private Packaging packaging;
     private Temperature temperature;
