@@ -229,7 +229,7 @@ public class MenuManager {
         }
     }
 
-    // Selection helpers (enum reading)
+    // Selection (enum reading)
     private Packaging readPackaging() {
         while (true) {
             int c = readInt("Service type (1 - Glass, 2 - Can, 3 - Bottle): ");

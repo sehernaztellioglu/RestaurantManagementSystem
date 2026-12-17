@@ -13,7 +13,7 @@ public class Inventory {
 
     private final Map<String, Ingredient> ingredients = new LinkedHashMap<>();
 
-    // ---------- Add / Delete ----------
+    // Addition/Deletion
     public boolean addIngredient(Ingredient ingredient) {
         if (ingredient == null) {
             throw new IllegalArgumentException("The item to be added cannot be null.");
@@ -29,7 +29,7 @@ public class Inventory {
         return ingredients.remove(normalize(name)) != null;
     }
 
-    // ---------- Search ----------
+    // Search
     public Optional<Ingredient> getIngredient(String name) {
         return Optional.ofNullable(ingredients.get(normalize(name)));
     }
@@ -38,7 +38,7 @@ public class Inventory {
         return ingredients.containsKey(normalize(name));
     }
 
-    // ---------- Inventory operations ----------
+    //Inventory operations
     public boolean restock(String name, double amount) {
         Optional<Ingredient> found = getIngredient(name);
         if (found.isEmpty()) {

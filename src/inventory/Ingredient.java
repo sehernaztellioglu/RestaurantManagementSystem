@@ -27,7 +27,7 @@ public class Ingredient implements Stockable {
         this(name, unit, quantity, 0);
     }
 
-    // ---------- Inventory operations ----------
+    // Inventory operations
     public boolean hasEnough(double amount) {
         return quantity >= amount;
     }
@@ -53,7 +53,6 @@ public class Ingredient implements Stockable {
         return quantity <= lowStockThreshold;
     }
 
-    // ---------- Getter / Setter ----------
     public String getName() {
         return name;
     }

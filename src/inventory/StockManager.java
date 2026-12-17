@@ -92,7 +92,7 @@ public class StockManager {
         }
     }
 
-    //-------- Console Menu --------
+    //Console menu
     public void run() {
         boolean running = true;
         while (running) {
