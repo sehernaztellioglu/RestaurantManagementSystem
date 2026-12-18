@@ -1,4 +1,5 @@
 package inventory;
+import inventory.StockManager;
 
 import exceptions.InsufficientStockException;
 import exceptions.MenuItemNotFoundException;
@@ -16,6 +17,7 @@ public class StockManager {
     private final Inventory inventory;
     private final Menu menu;
     private final Scanner scanner;
+
 
     public StockManager(Inventory inventory, Menu menu) {
         this(inventory, menu, new Scanner(System.in));

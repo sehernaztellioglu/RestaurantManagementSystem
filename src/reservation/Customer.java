@@ -1,5 +1,6 @@
-import employee.Person;
 package reservation;
+
+import employee.Person;
 
 public class Customer extends Person {
 

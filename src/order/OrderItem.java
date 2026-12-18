@@ -1,7 +1,7 @@
 package order;
 
 import javax.swing.*;
-import java.awt.*;
+import menu.MenuItem;
 
 public class OrderItem {
 
@@ -31,7 +31,7 @@ private int quantity;
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantity must be positive");
         }
-        setQuantity(quantity);
+        this.quantity = quantity;
     }
 
     public double calculateSubtotal() {
